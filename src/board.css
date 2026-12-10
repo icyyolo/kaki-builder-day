@@ -53,7 +53,7 @@ h1, h2, .counter b { font-family: 'Space Grotesk', sans-serif; }
 .counter span { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .counter.bump b { animation: bump 0.6s ease; }
 
-.grid { flex: 1; display: grid; grid-template-columns: 1fr 340px; gap: 20px; min-height: 0; }
+.grid { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; min-height: 0; }
 .side { display: flex; flex-direction: column; gap: 20px; min-height: 0; }
 
 .panel {
@@ -123,7 +123,7 @@ h1, h2, .counter b { font-family: 'Space Grotesk', sans-serif; }
 .left { display: flex; flex-direction: column; gap: 20px; min-height: 0; }
 .left .asks { flex: 1; }
 #asks li { padding: 10px 14px; }
-.mashups { display: grid; grid-template-columns: 1fr 220px; gap: 22px; padding: 14px 22px; }
+.mashups { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 22px; padding: 14px 22px; }
 .mashups h2 { margin-bottom: 8px; }
 #mashup { min-height: 62px; }
 #mashup .mash-name { font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700; color: var(--accent); }
