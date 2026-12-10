@@ -2,9 +2,11 @@
 .card.twin .ask-text { margin: 8px 0 6px; }
 .twin-why { font-size: 14px; color: var(--ink); }
 .twin-opener { font-size: 13px; color: var(--muted); margin-top: 4px; font-style: italic; }
-.my-qr { display: flex; gap: 14px; align-items: center; }
-.my-qr canvas { flex: none; border-radius: 8px; }
+.my-qr { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; margin-bottom: 18px; }
+.my-qr canvas { flex: none; border-radius: 10px; max-width: 100%; height: auto !important; }
 .my-qr .twin-h { margin-top: 0; }
+.card.anti { border-color: #7C3AED; }
+.status.anti-badge { background: #EDE9FE; color: #6D28D9; }
 .met-count b { font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: var(--ink); }
 .met-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .met-list li { display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 15px; padding-top: 8px; border-top: 1px solid var(--line); }
