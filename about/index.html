@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#16181D" />
+    <title>Kaki: Stuck? Ping the room. Done? Meet your twin.</title>
+    <meta
+      name="description"
+      content="Kaki is a live help-and-networking board for hackathons. Post a one-line ask, a nearby builder walks over, then meet your AI-matched project twin."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Kaki: Stuck? Ping the room. Done? Meet your twin." />
+    <meta
+      property="og:description"
+      content="Kaki is a live help-and-networking board for hackathons. Post a one-line ask, a nearby builder walks over, then meet your AI-matched project twin."
+    />
+    <meta property="og:image" content="/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="/src/about.css" />
+  </head>
+  <body class="about">
+    <header class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="wordmark">kaki<span>.</span></p>
+          <h1>Stuck? Ping the room.<br /><em>Done? Meet your twin.</em></h1>
+          <p class="lede">A live help-and-networking board for hackathons and meetups. Scan once, no sign-up.</p>
+          <div class="ctas">
+            <a class="btn primary" href="/">Join the room</a>
+            <a class="btn ghost" href="/board.html">Open the big screen</a>
+          </div>
+        </div>
+        <figure class="phone hero-phone">
+          <img src="/about/phone-feed.jpg" alt="Kaki phone feed: an ask with a helper on the way" width="469" height="1015" />
+        </figure>
+      </div>
+    </header>
+
+    <main>
+      <section class="problem wrap">
+        <p>People stay stuck for 20 minutes on a bug someone two tables away already solved.</p>
+        <p>Event networking is random, and forgotten by Monday.</p>
+      </section>
+
+      <section class="wrap">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li>
+            <span class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5v5m0 3h.01" /></svg>
+            </span>
+            <h3>1. I'm stuck</h3>
+            <p>Post a one-liner. AI tags the ask, builders with matching skills get pinged, and one taps "I'll come" and walks over.</p>
+          </li>
+          <li>
+            <span class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3.5" /><circle cx="16" cy="9" r="3.5" /><path d="M2.5 20c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M10.5 20c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5" /></svg>
+            </span>
+            <h3>2. Twins</h3>
+            <p>AI finds your 3 most similar projects in the room. Scan their QR with your phone camera to shake hands.</p>
+          </li>
+          <li>
+            <span class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 2l2.6 6.3L21 9l-5 4.3L17.5 20 12 16.6 6.5 20 8 13.3 3 9l6.4-.7Z" /></svg>
+            </span>
+            <h3>3. Mashup</h3>
+            <p>AI merges your two projects into a cheeky startup pitch, and it lands on the projector for the whole room.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="wrap shots">
+        <h2>The room, live</h2>
+        <figure class="board-shot">
+          <img src="/about/board.png" alt="Kaki projector board: live asks, top helpers, mashups and a join QR" width="1280" height="720" loading="lazy" />
+          <figcaption>The big screen: live asks, Top Kakis, mashups, and a QR to join.</figcaption>
+        </figure>
+        <div class="phones">
+          <figure class="phone">
+            <img src="/about/phone-feed.jpg" alt="Phone feed with an ask and a helper coming" width="469" height="1015" loading="lazy" />
+            <figcaption>Your feed: asks you can help with.</figcaption>
+          </figure>
+          <figure class="phone">
+            <img src="/about/phone-twins.jpg" alt="Twins tab with similar projects and openers" width="469" height="1015" loading="lazy" />
+            <figcaption>Twins: who to meet, and what to say.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="wrap">
+        <h2>The fun layer</h2>
+        <ul class="fun">
+          <li><b>Points + Top Kakis</b><span>Every solved ask scores the helper. The leaderboard sits on the projector.</span></li>
+          <li><b>Handshake points</b><span>+1 per new builder, +3 for a project twin.</span></li>
+          <li><b>Anti-twin +5</b><span>Meet the person least like you in the room for the biggest bonus.</span></li>
+          <li><b>MATCH! on the big screen</b><span>Every new mashup takes over the projector for a few seconds.</span></li>
+          <li><b>Room bingo</b><span class="soon">Coming tonight</span></li>
+          <li><b>Team-up</b><span class="soon">Coming tonight</span></li>
+        </ul>
+      </section>
+
+      <section class="wrap">
+        <h2>Built on Supabase</h2>
+        <div class="stack">
+          <div><h3>Anonymous Auth</h3><p>Scan, type a name, you're in. No passwords, no sign-up.</p></div>
+          <div><h3>Postgres + RLS</h3><p>Cheat-proof claims and handshakes: points are set by the database, not the phone.</p></div>
+          <div><h3>Realtime</h3><p>Phones and the projector update the instant someone asks, helps or meets.</p></div>
+          <div><h3>pgvector</h3><p>Project embeddings find your twins (and your opposite) with cosine similarity.</p></div>
+          <div><h3>Edge Functions + OpenAI</h3><p>Ask tagging, profile embeddings and the mashup pitches.</p></div>
+        </div>
+      </section>
+
+      <section class="wrap final">
+        <h2>Stuck right now?</h2>
+        <div class="ctas">
+          <a class="btn primary" href="/">Join the room</a>
+          <a class="btn ghost" href="/board.html">Open the big screen</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot wrap">
+      <p>Built solo in 90 minutes at Supabase Builder Day Singapore, 10 Dec 2026.</p>
+      <p><a href="https://github.com/icyyolo/kaki-builder-day">github.com/icyyolo/kaki-builder-day</a></p>
+    </footer>
+  </body>
+</html>
