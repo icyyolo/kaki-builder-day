@@ -1,4 +1,6 @@
-// tag-ask: classify a one-line help request into 1-3 fixed tags.
+// tag-ask: classify a one-line help request into 1-3 fixed tags. Signed-in users only.
+import { createClient } from "jsr:@supabase/supabase-js@2"
+
 const TAGS = ['Supabase', 'RLS', 'Realtime', 'React', 'CSS', 'Deploy', 'AI/prompts', 'Stripe', 'Python', 'General']
 
 const cors = {
@@ -9,9 +11,16 @@ const cors = {
 
 const reply = (tags: string[]) =>
   new Response(JSON.stringify({ tags }), { headers: { ...cors, 'Content-Type': 'application/json' } })
+const unauthorized = () =>
+  new Response(JSON.stringify({ error: 'not signed in' }), { status: 401, headers: { ...cors, 'Content-Type': 'application/json' } })
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  const caller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+  })
+  const { data: { user } } = await caller.auth.getUser()
+  if (!user) return unauthorized()
   try {
     const { text } = await req.json()
     const key = Deno.env.get('OPENAI_API_KEY')
