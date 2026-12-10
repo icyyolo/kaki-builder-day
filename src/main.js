@@ -2,6 +2,7 @@ import './style.css';
 import { supabase } from './supabase.js';
 import { tagAsk, tagAskSync, SKILLS } from './tags.js';
 import { mountTwins } from './twins.js';
+import { mountBingo } from './bingo.js';
 import { INTENTS, intentChips } from './intents.js';
 
 const app = document.getElementById('app');
@@ -104,14 +105,14 @@ function renderJoin() {
         skills: [...picked],
         looking_for: [...wants],
       };
-      let { data, error } = await supabase.from('profiles').upsert(profile).select().single();
+      let { data, error } = await supabase.from('profiles').upsert(profile).select('id, name, table_no, building, skills, looking_for').single();
       if (error?.code === '23503') {
         // Stored session points at an auth user that no longer exists: start fresh.
         await supabase.auth.signOut();
         const fresh = await supabase.auth.signInAnonymously();
         if (fresh.error) throw fresh.error;
         state.user = fresh.data.user;
-        ({ data, error } = await supabase.from('profiles').upsert({ ...profile, id: state.user.id }).select().single());
+        ({ data, error } = await supabase.from('profiles').upsert({ ...profile, id: state.user.id }).select('id, name, table_no, building, skills, looking_for').single());
       }
       if (error) throw error;
       state.profile = data;
@@ -184,6 +185,7 @@ function renderFeed() {
       <button role="tab" data-tab="for-you" class="${state.tab === 'for-you' ? 'on' : ''}">For you</button>
       <button role="tab" data-tab="all" class="${state.tab === 'all' ? 'on' : ''}">All asks (${state.asks.length})</button>
       <button role="tab" data-tab="twins" class="${state.tab === 'twins' ? 'on' : ''}">Twins</button>
+      <button role="tab" data-tab="bingo" class="${state.tab === 'bingo' ? 'on' : ''}">Bingo</button>
     </div>
     <div id="list">${list.length ? list.map(askCard).join('') : `<div class="empty"><div class="empty-icon">${state.tab === 'for-you' ? '☕' : '🚀'}</div><b>${state.tab === 'for-you' ? 'All quiet for your skills' : 'No asks yet'}</b><span>${state.tab === 'for-you' ? 'We will ping you when someone needs you. Peek at All asks meanwhile.' : 'Everyone is flying. Stuck? Tap the button below.'}</span></div>`}</div>
     <button class="fab" id="stuck">I'm stuck</button>`;
@@ -192,6 +194,7 @@ function renderFeed() {
   app.querySelector('#edit').addEventListener('click', () => go('join'));
   app.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act, Number(b.dataset.id), b)));
   mountTwins(app, state, toast);
+  mountBingo(app, state, toast);
   seen.clear();
   state.asks.forEach((a) => seen.set(a.id, a.status));
   seenReady = true;
@@ -331,7 +334,7 @@ function render() {
     }
   }
   if (state.user) {
-    const { data: p } = await supabase.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
+    const { data: p } = await supabase.from('profiles').select('id, name, table_no, building, skills, looking_for').eq('id', state.user.id).maybeSingle();
     state.profile = p;
     const { data: c } = await supabase.from('profile_contacts').select('*').eq('user_id', state.user.id).maybeSingle();
     state.contacts = c;
