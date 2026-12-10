@@ -1,60 +1,265 @@
-import './style.css'
-import heroImg from './assets/hero.png'
-import javascriptLogo from './assets/javascript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.js'
+import './style.css';
+import { supabase } from './supabase.js';
+import { tagAsk, tagAskSync, SKILLS } from './tags.js';
 
-document.querySelector('#app').innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${javascriptLogo}" class="framework" alt="JavaScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.js</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+const app = document.getElementById('app');
+const toastEl = document.getElementById('toast');
 
-<div class="ticks"></div>
+const state = {
+  user: null,
+  profile: null,
+  asks: [],
+  tab: 'for-you',
+  view: 'join',
+  channel: null,
+};
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-          <img class="button-icon" src="${javascriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ago = (t) => {
+  const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));
+  return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : `${Math.round(m / 60)}h ago`;
+};
+const mySkills = () => state.profile?.skills || [];
+const matches = (a) => (a.tags || []).some((t) => mySkills().includes(t));
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+let toastTimer;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toastEl.hidden = true), 5000);
+}
 
-setupCounter(document.querySelector('#counter'))
+// ---------- Join ----------
+function renderJoin() {
+  const p = state.profile || {};
+  const picked = new Set(p.skills || []);
+  app.innerHTML = `
+    <div class="brand">kaki<span>.</span></div>
+    <p class="sub">Stuck at Builder Day? Post a one-liner. Someone who knows walks over. You owe them a kopi.</p>
+    <form id="join">
+      <label for="name">Your name</label>
+      <input id="name" required maxlength="40" placeholder="e.g. Wei Ming" value="${esc(p.name)}" />
+      <div class="row">
+        <div><label for="table">Table #</label><input id="table" required maxlength="8" inputmode="numeric" placeholder="12" value="${esc(p.table_no)}" /></div>
+      </div>
+      <label for="building">What you're building</label>
+      <input id="building" maxlength="80" placeholder="A help board for hackathons" value="${esc(p.building)}" />
+      <label>I can help with</label>
+      <div class="chips" id="skills">
+        ${SKILLS.map((s) => `<button type="button" class="chip ${picked.has(s) ? 'on' : ''}" data-skill="${esc(s)}" aria-pressed="${picked.has(s)}">${esc(s)}</button>`).join('')}
+      </div>
+      <button class="btn" type="submit" id="joinBtn">${state.profile ? 'Save' : 'Join the room'}</button>
+      ${state.profile ? '<button class="btn act ghost" type="button" id="cancel">Cancel</button>' : ''}
+      <div class="err" id="err"></div>
+    </form>`;
+  app.querySelectorAll('.chip').forEach((b) =>
+    b.addEventListener('click', () => {
+      const s = b.dataset.skill;
+      picked.has(s) ? picked.delete(s) : picked.add(s);
+      b.classList.toggle('on');
+      b.setAttribute('aria-pressed', picked.has(s));
+    })
+  );
+  app.querySelector('#cancel')?.addEventListener('click', () => go('feed'));
+  app.querySelector('#join').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = app.querySelector('#joinBtn');
+    const err = app.querySelector('#err');
+    btn.disabled = true;
+    err.textContent = '';
+    try {
+      if (!state.user) {
+        const { data, error } = await supabase.auth.signInAnonymously();
+        if (error) throw error;
+        state.user = data.user;
+      }
+      const profile = {
+        id: state.user.id,
+        name: app.querySelector('#name').value.trim(),
+        table_no: app.querySelector('#table').value.trim(),
+        building: app.querySelector('#building').value.trim(),
+        skills: [...picked],
+      };
+      const { data, error } = await supabase.from('profiles').upsert(profile).select().single();
+      if (error) throw error;
+      state.profile = data;
+      await startFeed();
+      go('feed');
+    } catch (ex) {
+      err.textContent = ex.message || String(ex);
+      btn.disabled = false;
+    }
+  });
+}
+
+// ---------- Feed ----------
+function askCard(a) {
+  const mine = a.author === state.user.id;
+  const tags = (a.tags || []).map((t) => `<span class="tag ${mySkills().includes(t) ? 'match' : ''}">${esc(t)}</span>`).join('');
+  const status =
+    a.status === 'open'
+      ? '<span class="status open">Open</span>'
+      : a.status === 'coming'
+      ? `<span class="status coming">${esc(a.helper === state.user.id ? 'You are' : (a.helper_name || 'Someone') + ' is')} coming</span>`
+      : `<span class="status solved">Solved by ${esc(a.helper_name || 'a kaki')}</span>`;
+  let actions = '';
+  if (!mine && a.status === 'open') actions = `<button class="btn act accent" data-act="claim" data-id="${a.id}">I'll come</button>`;
+  if (mine && a.status === 'coming')
+    actions = `<button class="btn act" data-act="solve" data-id="${a.id}">Solved, owe a kopi</button>
+      <button class="btn act ghost" data-act="reopen" data-id="${a.id}">Nobody came, reopen</button>`;
+  if (mine && a.status === 'open') actions = `<div class="hint">Waiting for a kaki...</div>`;
+  return `<div class="card ${mine ? 'mine' : ''} ${a.status}">
+    <div class="meta"><span>Table ${esc(a.table_no)} · ${esc(mine ? 'You' : a.author_name)} · ${ago(a.created_at)}</span>${status}</div>
+    <div class="ask-text">${esc(a.text)}</div>
+    <div class="tags">${tags}</div>
+    ${actions}
+  </div>`;
+}
+
+function renderFeed() {
+  const solved = state.asks.filter((a) => a.status === 'solved').length;
+  const list =
+    state.tab === 'for-you'
+      ? state.asks.filter((a) => a.author === state.user.id || (a.status !== 'solved' && matches(a)))
+      : state.asks;
+  app.innerHTML = `
+    <div class="top">
+      <div class="brand">kaki<span>.</span></div>
+      <button class="back" id="edit" aria-label="Edit profile">${esc(state.profile.name)} · T${esc(state.profile.table_no)}</button>
+    </div>
+    <div class="counter" data-testid="counter"><b>${solved}</b><span>unblocked tonight</span></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="for-you" class="${state.tab === 'for-you' ? 'on' : ''}">For you</button>
+      <button role="tab" data-tab="all" class="${state.tab === 'all' ? 'on' : ''}">All asks (${state.asks.length})</button>
+    </div>
+    <div id="list">${list.length ? list.map(askCard).join('') : `<div class="empty">${state.tab === 'for-you' ? 'Nothing matching your skills yet.<br/>Check All asks.' : 'No asks yet. Everyone is flying.'}</div>`}</div>
+    <button class="fab" id="stuck">I'm stuck</button>`;
+  app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; renderFeed(); }));
+  app.querySelector('#stuck').addEventListener('click', () => go('post'));
+  app.querySelector('#edit').addEventListener('click', () => go('join'));
+  app.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act, Number(b.dataset.id), b)));
+}
+
+async function act(kind, id, btn) {
+  btn.disabled = true;
+  let q;
+  if (kind === 'claim')
+    q = supabase.from('asks').update({ status: 'coming', helper: state.user.id, helper_name: state.profile.name }).eq('id', id).eq('status', 'open');
+  else if (kind === 'solve') q = supabase.from('asks').update({ status: 'solved' }).eq('id', id);
+  else q = supabase.from('asks').update({ status: 'open', helper: null, helper_name: null }).eq('id', id);
+  const { data, error } = await q.select();
+  if (error || !data?.length) {
+    toast(error?.message || 'Someone else got there first.');
+    btn.disabled = false;
+    return;
+  }
+  upsertAsk(data[0]);
+  if (kind === 'claim') toast(`Head to table ${data[0].table_no}.`);
+  if (kind === 'solve') toast(`Nice. You owe ${data[0].helper_name} a kopi.`);
+  render();
+}
+
+// ---------- Post ----------
+function renderPost() {
+  app.innerHTML = `
+    <button class="back" id="back">← Back</button>
+    <h2>What's blocking you?</h2>
+    <form id="post">
+      <label for="text">One line is enough</label>
+      <textarea id="text" required maxlength="200" placeholder="RLS policy keeps returning 403 on insert"></textarea>
+      <div class="tags" id="tagPreview" style="margin-top:10px"></div>
+      <label for="table">Table #</label>
+      <input id="table" required maxlength="8" value="${esc(state.profile.table_no)}" />
+      <button class="btn accent" type="submit" id="postBtn">Get a kaki</button>
+      <div class="err" id="err"></div>
+    </form>`;
+  const text = app.querySelector('#text');
+  const preview = app.querySelector('#tagPreview');
+  const showTags = () => {
+    preview.innerHTML = text.value.trim()
+      ? tagAskSync(text.value).map((t) => `<span class="tag match">${esc(t)}</span>`).join('')
+      : '';
+  };
+  text.addEventListener('input', showTags);
+  text.focus();
+  app.querySelector('#back').addEventListener('click', () => go('feed'));
+  app.querySelector('#post').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = app.querySelector('#postBtn');
+    btn.disabled = true;
+    const t = text.value.trim();
+    const tags = await tagAsk(t);
+    const { data, error } = await supabase
+      .from('asks')
+      .insert({ author: state.user.id, author_name: state.profile.name, table_no: app.querySelector('#table').value.trim(), text: t, tags })
+      .select()
+      .single();
+    if (error) {
+      app.querySelector('#err').textContent = error.message;
+      btn.disabled = false;
+      return;
+    }
+    upsertAsk(data);
+    state.tab = 'all';
+    go('feed');
+    toast('Posted. Kakis with matching skills just got pinged.');
+  });
+}
+
+// ---------- Data ----------
+function upsertAsk(a) {
+  const i = state.asks.findIndex((x) => x.id === a.id);
+  if (i >= 0) state.asks[i] = a;
+  else state.asks.unshift(a);
+  state.asks.sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
+}
+
+async function startFeed() {
+  const { data, error } = await supabase.from('asks').select('*').order('created_at', { ascending: false }).limit(300);
+  if (!error) state.asks = data;
+  if (state.channel) return;
+  state.channel = supabase
+    .channel('asks-feed')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'asks' }, (payload) => {
+      if (payload.eventType === 'DELETE') {
+        state.asks = state.asks.filter((a) => a.id !== payload.old.id);
+      } else {
+        const a = payload.new;
+        const prev = state.asks.find((x) => x.id === a.id);
+        const isNew = !prev;
+        upsertAsk(a);
+        if (isNew && a.author !== state.user.id && matches(a)) toast(`Table ${a.table_no} needs ${a.tags.join(', ')}: "${a.text}"`);
+        if (a.author === state.user.id && a.status === 'coming' && prev && prev.status !== 'coming')
+          toast(`${a.helper_name || 'A kaki'} is on the way.`);
+      }
+      if (state.view === 'feed') render();
+    })
+    .subscribe();
+  setInterval(() => state.view === 'feed' && render(), 60000);
+}
+
+function go(view) {
+  state.view = view;
+  render();
+  window.scrollTo(0, 0);
+}
+function render() {
+  if (state.view === 'feed' && state.profile) return renderFeed();
+  if (state.view === 'post' && state.profile) return renderPost();
+  renderJoin();
+}
+
+// ---------- Boot ----------
+(async () => {
+  const { data } = await supabase.auth.getSession();
+  state.user = data.session?.user || null;
+  if (state.user) {
+    const { data: p } = await supabase.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
+    state.profile = p;
+  }
+  if (state.profile) {
+    await startFeed();
+    go('feed');
+  } else go('join');
+})();
