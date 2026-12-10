@@ -1,3 +1,4 @@
+import { supabase } from './supabase.js';
 // Keyword tagging. Keep the signature: async function tagAsk(text) -> string[]
 const RULES = [
   ['RLS', /\b(rls|policy|policies|403|permission|row level|denied|auth\.uid)\b/i],
@@ -16,8 +17,17 @@ export function tagAskSync(text) {
   return tags.length ? tags : ['General'];
 }
 
+// AI tags from the tag-ask Edge Function; keyword rules on error or after 2.5 s.
 export async function tagAsk(text) {
-  return tagAskSync(text);
+  try {
+    const call = supabase.functions.invoke('tag-ask', { body: { text } });
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500));
+    const { data, error } = await Promise.race([call, timeout]);
+    if (error || !data?.tags?.length) throw error || new Error('no tags');
+    return data.tags;
+  } catch {
+    return tagAskSync(text);
+  }
 }
 
 export const SKILLS = ['Supabase', 'RLS', 'Realtime', 'React', 'CSS', 'Deploy', 'AI/prompts', 'Stripe', 'Python'];
