@@ -1,0 +1,121 @@
+:root {
+  --bg: #16181d;
+  --panel: #1e2127;
+  --line: #2a2e36;
+  --text: #e8e9ec;
+  --muted: #8b909a;
+  --accent: #f97316;
+  --open: #f97316;
+  --coming: #3b82f6;
+  --solved: #6b7280;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body.board {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, system-ui, sans-serif;
+  overflow: hidden;
+}
+
+.stage {
+  width: 100vw;
+  height: 100vh;
+  max-width: 1280px;
+  max-height: 720px;
+  margin: 0 auto;
+  padding: 28px 36px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+h1, h2, .counter b { font-family: 'Space Grotesk', sans-serif; }
+
+.top { display: flex; align-items: center; justify-content: space-between; }
+.top h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+.brand { color: var(--accent); font-weight: 700; }
+
+.counters { display: flex; gap: 14px; }
+.counter {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 18px;
+  min-width: 128px;
+  display: flex;
+  flex-direction: column;
+}
+.counter b { font-size: 34px; line-height: 1.05; }
+.counter:first-child b { color: var(--accent); }
+.counter span { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.counter.bump b { animation: bump 0.6s ease; }
+
+.grid { flex: 1; display: grid; grid-template-columns: 1fr 340px; gap: 20px; min-height: 0; }
+.side { display: flex; flex-direction: column; gap: 20px; min-height: 0; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 22px;
+  min-height: 0;
+}
+.panel h2 { font-size: 15px; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 12px; font-weight: 600; }
+
+#asks { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+#asks li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #23272e;
+  border: 1px solid transparent;
+}
+#asks li.flash { animation: flash 1.6s ease; }
+#asks li.solved .text { color: var(--muted); text-decoration: line-through; text-decoration-color: #4b5058; }
+.dot { width: 12px; height: 12px; border-radius: 50%; }
+.dot.open { background: var(--open); box-shadow: 0 0 10px var(--open); }
+.dot.coming { background: var(--coming); box-shadow: 0 0 10px var(--coming); }
+.dot.solved { background: var(--solved); }
+.text { font-size: 19px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.table { font-family: 'Space Grotesk', sans-serif; font-size: 15px; color: var(--muted); white-space: nowrap; }
+.tag {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #3a3f48;
+  color: #cfd2d8;
+  white-space: nowrap;
+}
+
+#leaders { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+#leaders li { display: flex; align-items: center; gap: 12px; font-size: 17px; }
+#leaders .rank { font-family: 'Space Grotesk', sans-serif; color: var(--muted); width: 20px; }
+#leaders li:first-child .rank { color: var(--accent); }
+#leaders .name { flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#leaders .helps { font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: var(--accent); }
+
+.join { display: flex; flex-direction: column; align-items: center; flex: 1; }
+.join h2 { align-self: flex-start; }
+#qr { width: 168px !important; height: 168px !important; border-radius: 8px; background: #fff; padding: 8px; }
+#join-url { margin-top: 10px; font-size: 14px; color: var(--muted); font-family: 'Space Grotesk', sans-serif; }
+
+.empty { color: var(--muted); font-size: 15px; display: none; }
+.empty.show { display: block; }
+.status { font-size: 12px; color: #5b616b; text-align: right; }
+
+@keyframes flash {
+  0% { background: rgba(249, 115, 22, 0.35); border-color: var(--accent); transform: translateX(-6px); }
+  100% { background: #23272e; border-color: transparent; transform: none; }
+}
+@keyframes bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18); color: #fff; }
+  100% { transform: scale(1); }
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>kaki · live board</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="board">
+    <div class="stage">
+      <header class="top">
+        <h1><span class="brand">kaki</span> · Supabase Builder Day SG</h1>
+        <div class="counters">
+          <div class="counter"><b id="c-solved">0</b><span>unblocked</span></div>
+          <div class="counter"><b id="c-open">0</b><span>open now</span></div>
+          <div class="counter"><b id="c-builders">0</b><span>builders in</span></div>
+        </div>
+      </header>
+      <main class="grid">
+        <section class="panel asks">
+          <h2>LIVE ASKS</h2>
+          <ul id="asks"></ul>
+          <p class="empty" id="asks-empty">No asks yet. Stuck? Scan the code and ask.</p>
+        </section>
+        <aside class="side">
+          <section class="panel leaders">
+            <h2>TOP KAKIS</h2>
+            <ol id="leaders"></ol>
+            <p class="empty" id="leaders-empty">First helper takes the top spot.</p>
+          </section>
+          <section class="panel join">
+            <h2>Scan to join</h2>
+            <canvas id="qr"></canvas>
+            <p id="join-url"></p>
+          </section>
+        </aside>
+      </main>
+      <p class="status" id="status">connecting…</p>
+    </div>
+    <script type="module" src="/src/board.js"></script>
+  </body>
+</html>
