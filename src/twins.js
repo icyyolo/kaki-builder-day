@@ -3,6 +3,7 @@
 // main.js hooks: import { mountTwins }, a "Twins" tab button, and mountTwins(app, state, toast) at the end of renderFeed().
 import QRCode from 'qrcode';
 import { supabase } from './supabase.js';
+import { intentChips } from './intents.js';
 import './twins.css';
 
 const t = {
@@ -13,6 +14,7 @@ const t = {
   loading: false,
   loaded: false,
   embedSig: null,
+  intentSig: null,
   profiles: [],
   twins: [],
   anti: null,
@@ -27,13 +29,34 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const STOP = new Set('the and for with that this from into your our app tool using build building based made make platform about thing'.split(' '));
 const words = (s) => new Set(String(s || '').toLowerCase().match(/[a-z0-9]{3,}/g)?.filter((w) => !STOP.has(w)) || []);
 const me = () => t.state?.user?.id;
+const myProfile = () => ({ ...(t.profiles.find((x) => x.id === me()) || {}), ...(t.state?.profile || {}) });
 const short = (s, n = 60) => (s && s.length > n ? s.slice(0, n - 1) + '…' : s || '');
+
+// Mirrors public.intents_match(x, y) in supabase/migrations/20261210140100_twin_intent_weight.sql.
+const INTENT_PAIRS = [
+  ['hiring', 'job', 'You’re hiring and they’re looking for a job', '“Saw you’re looking for a role — want to hear what we’re building?”'],
+  ['job', 'hiring', 'They’re hiring and you’re looking for a job', '“Saw you’re hiring — what kind of builder are you looking for?”'],
+  ['beta-users', 'feedback', 'You want beta users and they’re down to give feedback', '“Looking for feedback on a prototype — got 2 minutes to try it?”'],
+  ['feedback', 'beta-users', 'They want beta users and you’re down to give feedback', '“Happy to test your build — want to swap a quick demo?”'],
+  ['cofounder', 'cofounder', 'You’re both looking for a cofounder', '“Both looking for a cofounder — what are you hoping to build next?”'],
+  ['teammate', 'teammate', 'You’re both looking for teammates', '“Both looking for teammates — what are you teaming up to build?”'],
+  ['friends', 'friends', 'You’re both here to make friends', '“Same wavelength — just here to meet fellow builders. What’s your project?”'],
+];
+
+function matchedIntents(mine, theirs) {
+  const mx = new Set(mine?.looking_for || []);
+  const ty = new Set(theirs?.looking_for || []);
+  return INTENT_PAIRS.filter(([a, b]) => mx.has(a) && ty.has(b));
+}
 
 export function mountTwins(app, state, toast) {
   if (!state?.user || !state.profile) return;
   t.app = app;
   t.state = state;
   t.toast = toast || t.toast;
+  const sig = (state.profile.looking_for || []).slice().sort().join(',');
+  if (t.intentSig !== null && sig !== t.intentSig) t.loaded = false;
+  t.intentSig = sig;
   start();
   maybeEmbed();
   paint();
@@ -97,15 +120,16 @@ async function maybeEmbed() {
 
 // ---------- Data ----------
 function overlapTwins() {
-  const mine = t.profiles.find((x) => x.id === me()) || t.state.profile;
+  const mine = myProfile();
   const myTokens = new Set([...(mine.skills || []).map((s) => 's:' + s), ...[...words(mine.building)].map((w) => 'w:' + w)]);
   return t.profiles
     .filter((p) => p.id !== me())
     .map((p) => {
       const theirs = new Set([...(p.skills || []).map((s) => 's:' + s), ...[...words(p.building)].map((w) => 'w:' + w)]);
       const shared = [...theirs].filter((x) => myTokens.has(x)).length;
-      const sim = myTokens.size && theirs.size ? shared / Math.sqrt(myTokens.size * theirs.size) : 0;
-      return { ...p, similarity: sim };
+      const projSim = myTokens.size && theirs.size ? shared / Math.sqrt(myTokens.size * theirs.size) : 0;
+      const intentBonus = matchedIntents(mine, p).length ? 0.2 : 0;
+      return { ...p, similarity: 0.8 * projSim + intentBonus };
     })
     .sort((x, y) => y.similarity - x.similarity);
 }
@@ -116,16 +140,19 @@ async function load() {
   try {
     const id = me();
     const [profiles, twins, anti, met, pitches] = await Promise.all([
-      supabase.from('profiles').select('id, name, table_no, building, skills'),
+      supabase.from('profiles').select('id, name, table_no, building, skills, looking_for'),
       supabase.rpc('match_twins', { me: id, k: 3 }),
       supabase.rpc('match_anti_twin', { me: id }),
       supabase.from('handshakes').select('a, b, bonus, created_at').or(`a.eq.${id},b.eq.${id}`).order('created_at', { ascending: false }),
       supabase.from('pitches').select('*').or(`a.eq.${id},b.eq.${id}`).order('created_at', { ascending: false }),
     ]);
     t.profiles = profiles.data || [];
+    const byId = new Map(t.profiles.map((p) => [p.id, p]));
+    const withIntents = (p) =>
+      p ? { ...p, looking_for: p.looking_for ?? byId.get(p.id)?.looking_for ?? t.state?.intents?.get(p.id) ?? [] } : null;
     // Server ranking decides the bonus, so show it as-is; local overlap only if the RPC fails.
-    t.twins = twins.error ? overlapTwins().slice(0, 3) : twins.data || [];
-    t.anti = anti.data?.find((x) => !t.twins.some((y) => y.id === x.id)) || null;
+    t.twins = (twins.error ? overlapTwins().slice(0, 3) : twins.data || []).map(withIntents);
+    t.anti = withIntents(anti.data?.find((x) => !t.twins.some((y) => y.id === x.id)) || null);
     t.met = met.data || [];
     t.pitches = pitches.data || [];
     t.loaded = true;
@@ -137,16 +164,23 @@ async function load() {
 
 // ---------- View ----------
 function whyAndOpener(p) {
-  const mine = t.state.profile;
+  const mine = myProfile();
   const skills = (p.skills || []).filter((s) => (mine.skills || []).includes(s));
   const mw = words(mine.building);
   const shared = [...words(p.building)].filter((w) => mw.has(w));
-  let why = 'Different stacks, so fresh eyes on each other’s demo.';
+  const intents = matchedIntents(mine, p);
+
+  let projectWhy = '';
+  if (skills.length && shared.length) projectWhy = `Both into ${skills.slice(0, 2).join(' + ')}, and both building around “${shared[0]}”.`;
+  else if (skills.length) projectWhy = `You both know ${skills.slice(0, 2).join(' + ')}.`;
+  else if (shared.length) projectWhy = `You are both building around “${shared[0]}”.`;
+
+  const intentWhy = intents.length ? `${intents[0][2]}.` : '';
+  const why = [intentWhy, projectWhy].filter(Boolean).join(' ') || 'Different stacks, so fresh eyes on each other’s demo.';
+
   let opener = '“What are you building? I’ll show you mine.”';
-  if (skills.length && shared.length) why = `Both into ${skills.slice(0, 2).join(' + ')}, and both building around “${shared[0]}”.`;
-  else if (skills.length) why = `You both know ${skills.slice(0, 2).join(' + ')}.`;
-  else if (shared.length) why = `You are both building around “${shared[0]}”.`;
-  if (skills.length) opener = `“I’m using ${skills[0]} too. What’s been the trickiest bit?”`;
+  if (intents.length) opener = intents[0][3];
+  else if (skills.length) opener = `“I’m using ${skills[0]} too. What’s been the trickiest bit?”`;
   else if (shared.length) opener = `“I’m building something with ${shared[0]} too. Demo swap?”`;
   return { why, opener };
 }
@@ -155,9 +189,11 @@ function twinCard(p) {
   const pct = Math.round(Math.max(0, Math.min(1, p.similarity || 0)) * 100);
   const { why, opener } = whyAndOpener(p);
   const metAlready = t.met.some((h) => h.a === p.id || h.b === p.id);
+  const intents = intentChips(p.looking_for);
   return `<div class="card twin">
     <div class="meta"><span>Table ${esc(p.table_no)} · ${esc(p.name)}${metAlready ? ' · met' : ''}</span><span class="status open">${pct}% similar · +3</span></div>
     <div class="ask-text">${esc(short(p.building || 'Building something secret', 90))}</div>
+    ${intents ? `<div class="tags intents"><span class="intent-label">Looking for</span>${intents}</div>` : ''}
     <div class="twin-why">${esc(why)}</div>
     <div class="twin-opener">Opener: ${esc(opener)}</div>
   </div>`;
@@ -165,9 +201,11 @@ function twinCard(p) {
 
 function antiCard(p) {
   const metAlready = t.met.some((h) => h.a === p.id || h.b === p.id);
+  const intents = intentChips(p.looking_for);
   return `<div class="card twin anti">
     <div class="meta"><span>Table ${esc(p.table_no)} · ${esc(p.name)}${metAlready ? ' · met' : ''}</span><span class="status anti-badge">Opposite · +5</span></div>
     <div class="ask-text">${esc(short(p.building || 'Building something secret', 90))}</div>
+    ${intents ? `<div class="tags intents"><span class="intent-label">Looking for</span>${intents}</div>` : ''}
     <div class="twin-why">Least like you in the room. Best odds of learning something new.</div>
     <div class="twin-opener">Opener: “We have nothing in common. Want to fix that?”</div>
   </div>`;
