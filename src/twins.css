@@ -1,0 +1,13 @@
+.twin-h { font-family: 'Space Grotesk', sans-serif; font-size: 17px; margin: 6px 0 10px; }
+.card.twin .ask-text { margin: 8px 0 6px; }
+.twin-why { font-size: 14px; color: var(--ink); }
+.twin-opener { font-size: 13px; color: var(--muted); margin-top: 4px; font-style: italic; }
+.my-qr { display: flex; gap: 14px; align-items: center; }
+.my-qr canvas { flex: none; border-radius: 8px; }
+.my-qr .twin-h { margin-top: 0; }
+.met-count b { font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: var(--ink); }
+.met-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.met-list li { display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 15px; padding-top: 8px; border-top: 1px solid var(--line); }
+.met-list li > b { color: var(--accent); font-family: 'Space Grotesk', sans-serif; }
+.twin-pitch { flex-basis: 100%; font-size: 13px; color: var(--muted); margin-top: 4px; }
+.twin-pitch b { color: var(--ink); }
