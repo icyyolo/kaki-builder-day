@@ -99,6 +99,56 @@ async function loadLeaders() {
   $('leaders-empty').classList.toggle('show', data.length === 0)
 }
 
+let pitches = []
+let pitchIdx = 0
+function showPitch(flash) {
+  const box = $('mashup')
+  if (!pitches.length) return
+  const p = pitches[pitchIdx % pitches.length]
+  const wrap = document.createElement('div')
+  const name = document.createElement('div')
+  name.className = 'mash-name'
+  name.textContent = p.name
+  const pitch = document.createElement('div')
+  pitch.className = 'mash-pitch'
+  pitch.textContent = p.pitch
+  const who = document.createElement('div')
+  who.className = 'mash-who'
+  who.textContent = p.a_name + " x " + p.b_name
+  wrap.append(name, pitch, who)
+  box.replaceChildren(wrap)
+  box.classList.remove('flash')
+  void box.offsetWidth
+  if (flash) box.classList.add('flash')
+}
+
+async function loadMashups() {
+  const [{ data: ps }, { data: cs }] = await Promise.all([
+    supabase.from('pitches').select('id, a_name, b_name, name, pitch').order('created_at', { ascending: false }).limit(8),
+    supabase.from('connections').select('name, met').limit(3),
+  ])
+  if (ps) {
+    const isNew = ps.length && (!pitches.length || ps[0].id !== pitches[0].id)
+    pitches = ps
+    if (isNew) pitchIdx = 0
+    showPitch(isNew)
+  }
+  if (cs) {
+    const list = $('connected')
+    list.replaceChildren(
+      ...cs.map((c) => {
+        const li = document.createElement('li')
+        const n = document.createElement('span')
+        n.textContent = c.name
+        const m = document.createElement('b')
+        m.textContent = c.met
+        li.append(n, m)
+        return li
+      }),
+    )
+  }
+}
+
 function renderQR() {
   const url = location.origin + '/'
   QRCode.toCanvas($('qr'), url, { width: 152, margin: 0, color: { dark: '#16181D', light: '#FFFFFF' } })
@@ -112,7 +162,7 @@ function refreshSoon(fn) {
 }
 
 async function refreshAll() {
-  await Promise.all([loadAsks(), loadLeaders(), loadCounters()])
+  await Promise.all([loadAsks(), loadLeaders(), loadCounters(), loadMashups()])
 }
 
 async function start() {
@@ -128,10 +178,19 @@ async function start() {
     .channel('board')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'asks' }, () => refreshSoon(refreshAll))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => refreshSoon(refreshAll))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'pitches' }, () => refreshSoon(refreshAll))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'handshakes' }, () => refreshSoon(refreshAll))
     .subscribe((state) => setStatus(state === 'SUBSCRIBED' ? 'live' : state.toLowerCase()))
 
   // Safety net in case a Realtime event is missed.
   setInterval(refreshAll, 30000)
+  // Rotate mashups banner.
+  setInterval(() => {
+    if (pitches.length > 1) {
+      pitchIdx++
+      showPitch(true)
+    }
+  }, 7000)
 }
 
 start()
