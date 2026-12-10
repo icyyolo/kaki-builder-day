@@ -27,6 +27,7 @@ const generalOnly = (a) => (a.tags || []).length === 1 && a.tags[0] === 'General
 // Remember what each card looked like last render, so new cards slide in and status changes flash.
 const seen = new Map();
 let seenReady = false;
+const anims = new Map(); // keep the class across back-to-back re-renders
 
 let toastTimer;
 function toast(msg) {
@@ -124,7 +125,10 @@ function askCard(a) {
       <button class="btn act ghost" data-act="reopen" data-id="${a.id}">Nobody came, reopen</button>`;
   if (mine && a.status === 'open') actions = `<div class="hint">Waiting for a kaki...</div>`;
   const was = seen.get(a.id);
-  const anim = !seenReady ? '' : was === undefined ? 'enter' : was !== a.status ? 'flash' : '';
+  if (seenReady && was === undefined) anims.set(a.id, { c: 'enter', until: Date.now() + 600 });
+  else if (seenReady && was !== a.status) anims.set(a.id, { c: 'flash', until: Date.now() + 1000 });
+  const an = anims.get(a.id);
+  const anim = an && an.until > Date.now() ? an.c : '';
   return `<div class="card ${mine ? 'mine' : ''} ${a.status} ${anim}">
     <div class="meta"><span>Table ${esc(a.table_no)} · ${esc(mine ? 'You' : a.author_name)} · ${ago(a.created_at)}</span>${status}</div>
     <div class="ask-text">${esc(a.text)}</div>
