@@ -13,3 +13,5 @@
 .met-list li > b { color: var(--accent); font-family: 'Space Grotesk', sans-serif; }
 .twin-pitch { flex-basis: 100%; font-size: 13px; color: var(--muted); margin-top: 4px; }
 .twin-pitch b { color: var(--ink); }
+
+.twin-why.intent-why { color: #c2410c; font-weight: 600; }

@@ -116,7 +116,7 @@ async function load() {
   try {
     const id = me();
     const [profiles, twins, anti, met, pitches] = await Promise.all([
-      supabase.from('profiles').select('id, name, table_no, building, skills'),
+      supabase.from('profiles').select('id, name, table_no, building, skills, looking_for'),
       supabase.rpc('match_twins', { me: id, k: 3 }),
       supabase.rpc('match_anti_twin', { me: id }),
       supabase.from('handshakes').select('a, b, bonus, created_at').or(`a.eq.${id},b.eq.${id}`).order('created_at', { ascending: false }),
@@ -136,6 +136,22 @@ async function load() {
 }
 
 // ---------- View ----------
+// Same pairs as public.intents_match (the +20% in twin_scores).
+const INTENT_WHY = [
+  ['hiring', 'job', 'You’re hiring, they’re looking for a job.'],
+  ['job', 'hiring', 'They’re hiring, and you’re looking for a job.'],
+  ['beta-users', 'feedback', 'You want beta users, they want feedback on a project. Swap demos.'],
+  ['feedback', 'beta-users', 'They want beta users, you want feedback. Swap demos.'],
+  ['cofounder', 'cofounder', 'You’re both looking for a cofounder.'],
+  ['teammate', 'teammate', 'You’re both looking for teammates.'],
+  ['friends', 'friends', 'You’re both here to make friends.'],
+];
+function intentWhy(p) {
+  const mine = t.state.profile?.looking_for || [];
+  const theirs = (t.profiles.find((x) => x.id === p.id) || p).looking_for || [];
+  return INTENT_WHY.find(([a, b]) => mine.includes(a) && theirs.includes(b))?.[2] || null;
+}
+
 function whyAndOpener(p) {
   const mine = t.state.profile;
   const skills = (p.skills || []).filter((s) => (mine.skills || []).includes(s));
@@ -154,10 +170,12 @@ function whyAndOpener(p) {
 function twinCard(p) {
   const pct = Math.round(Math.max(0, Math.min(1, p.similarity || 0)) * 100);
   const { why, opener } = whyAndOpener(p);
+  const intent = intentWhy(p);
   const metAlready = t.met.some((h) => h.a === p.id || h.b === p.id);
   return `<div class="card twin">
     <div class="meta"><span>Table ${esc(p.table_no)} · ${esc(p.name)}${metAlready ? ' · met' : ''}</span><span class="status open">${pct}% similar · +3</span></div>
     <div class="ask-text">${esc(short(p.building || 'Building something secret', 90))}</div>
+    ${intent ? `<div class="twin-why intent-why">${esc(intent)}</div>` : ''}
     <div class="twin-why">${esc(why)}</div>
     <div class="twin-opener">Opener: ${esc(opener)}</div>
   </div>`;
