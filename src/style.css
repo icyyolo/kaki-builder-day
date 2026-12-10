@@ -205,3 +205,4 @@ label.toggle input { width: 20px; min-height: 20px; height: 20px; margin: 0; acc
 .top-actions .back { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
 .top-actions .back.pill { max-width: none; }
 a.back { display: inline-flex; align-items: center; text-decoration: none; }
+.about-link { color: var(--accent, #D9480F); font-weight: 600; white-space: nowrap; }

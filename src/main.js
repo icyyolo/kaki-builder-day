@@ -48,7 +48,7 @@ function renderJoin() {
   const c = state.contacts || {};
   app.innerHTML = `
     <div class="brand">kaki<span>.</span></div>
-    <p class="sub">Stuck at Builder Day? Post a one-liner. Someone who knows walks over. You owe them a kopi.</p>
+    <p class="sub">Stuck at Builder Day? Post a one-liner. Someone who knows walks over. You owe them a kopi. <a class="about-link" href="/about/">What is Kaki?</a></p>
     <form id="join">
       <label for="name">Your name</label>
       <input id="name" required maxlength="40" placeholder="e.g. Wei Ming" value="${esc(p.name)}" />
