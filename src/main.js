@@ -2,6 +2,7 @@ import './style.css';
 import { supabase } from './supabase.js';
 import { tagAsk, tagAskSync, SKILLS } from './tags.js';
 import { mountTwins } from './twins.js';
+import { INTENTS, intentChips } from './intents.js';
 
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
@@ -13,6 +14,8 @@ const state = {
   tab: 'for-you',
   view: 'join',
   channel: null,
+  contacts: null, // my own profile_contacts row
+  intents: new Map(), // profile id -> looking_for
 };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,6 +44,8 @@ function toast(msg) {
 function renderJoin() {
   const p = state.profile || {};
   const picked = new Set(p.skills || []);
+  const wants = new Set(p.looking_for || []);
+  const c = state.contacts || {};
   app.innerHTML = `
     <div class="brand">kaki<span>.</span></div>
     <p class="sub">Stuck at Builder Day? Post a one-liner. Someone who knows walks over. You owe them a kopi.</p>
@@ -56,16 +61,26 @@ function renderJoin() {
       <div class="chips" id="skills">
         ${SKILLS.map((s) => `<button type="button" class="chip ${picked.has(s) ? 'on' : ''}" data-skill="${esc(s)}" aria-pressed="${picked.has(s)}">${esc(s)}</button>`).join('')}
       </div>
+      <label>Looking for…</label>
+      <div class="chips" id="intents">
+        ${INTENTS.map(([k, l]) => `<button type="button" class="chip ${wants.has(k) ? 'on' : ''}" data-intent="${k}" aria-pressed="${wants.has(k)}">${esc(l)}</button>`).join('')}
+      </div>
+      <label>Contacts <span class="label-note">optional · only people you meet see these</span></label>
+      <input id="linkedin" maxlength="200" placeholder="LinkedIn URL or handle" value="${esc(c.linkedin)}" autocomplete="off" />
+      <input id="github" maxlength="100" placeholder="GitHub username" value="${esc(c.github)}" autocomplete="off" class="stack" />
+      <input id="telegram" maxlength="64" placeholder="Telegram @handle" value="${esc(c.telegram)}" autocomplete="off" class="stack" />
+      <label class="toggle"><input type="checkbox" id="share" ${c.share_on_scan === false ? '' : 'checked'} /> Share my contacts on scan</label>
       <button class="btn" type="submit" id="joinBtn">${state.profile ? 'Save' : 'Join the room'}</button>
       ${state.profile ? '<button class="btn act ghost" type="button" id="cancel">Cancel</button>' : ''}
       <div class="err" id="err"></div>
     </form>`;
   app.querySelectorAll('.chip').forEach((b) =>
     b.addEventListener('click', () => {
-      const s = b.dataset.skill;
-      picked.has(s) ? picked.delete(s) : picked.add(s);
+      const set = b.dataset.intent ? wants : picked;
+      const s = b.dataset.intent || b.dataset.skill;
+      set.has(s) ? set.delete(s) : set.add(s);
       b.classList.toggle('on');
-      b.setAttribute('aria-pressed', picked.has(s));
+      b.setAttribute('aria-pressed', set.has(s));
     })
   );
   app.querySelector('#cancel')?.addEventListener('click', () => go('feed'));
@@ -87,6 +102,7 @@ function renderJoin() {
         table_no: app.querySelector('#table').value.trim(),
         building: app.querySelector('#building').value.trim(),
         skills: [...picked],
+        looking_for: [...wants],
       };
       let { data, error } = await supabase.from('profiles').upsert(profile).select().single();
       if (error?.code === '23503') {
@@ -99,6 +115,17 @@ function renderJoin() {
       }
       if (error) throw error;
       state.profile = data;
+      state.intents.set(data.id, data.looking_for || []);
+      const contacts = {
+        user_id: state.user.id,
+        linkedin: app.querySelector('#linkedin').value.trim() || null,
+        github: app.querySelector('#github').value.trim() || null,
+        telegram: app.querySelector('#telegram').value.trim() || null,
+        share_on_scan: app.querySelector('#share').checked,
+      };
+      const saved = await supabase.from('profile_contacts').upsert(contacts).select().single();
+      if (saved.error) throw saved.error;
+      state.contacts = saved.data;
       await startFeed();
       go('feed');
     } catch (ex) {
@@ -133,6 +160,7 @@ function askCard(a) {
     <div class="meta"><span>Table ${esc(a.table_no)} · ${esc(mine ? 'You' : a.author_name)} · ${ago(a.created_at)}</span>${status}</div>
     <div class="ask-text">${esc(a.text)}</div>
     <div class="tags">${tags}</div>
+    ${state.intents.get(a.author)?.length ? `<div class="tags intents"><span class="intent-label">Looking for</span>${intentChips(state.intents.get(a.author))}</div>` : ''}
     ${actions}
   </div>`;
 }
@@ -146,7 +174,10 @@ function renderFeed() {
   app.innerHTML = `
     <div class="top">
       <div class="brand">kaki<span>.</span></div>
-      <button class="back" id="edit" aria-label="Edit profile">${esc(state.profile.name)} · T${esc(state.profile.table_no)}</button>
+      <div class="top-actions">
+        <a class="back pill" href="/recap.html">Your night</a>
+        <button class="back" id="edit" aria-label="Edit profile">${esc(state.profile.name)} · T${esc(state.profile.table_no)}</button>
+      </div>
     </div>
     <div class="counter" data-testid="counter"><b>${solved}</b><span>unblocked tonight</span></div>
     <div class="tabs" role="tablist">
@@ -246,6 +277,8 @@ function upsertAsk(a) {
 async function startFeed() {
   const { data, error } = await supabase.from('asks').select('*').order('created_at', { ascending: false }).limit(300);
   if (!error) state.asks = data;
+  const { data: ps } = await supabase.from('profiles').select('id, looking_for');
+  (ps || []).forEach((p) => state.intents.set(p.id, p.looking_for || []));
   if (state.channel) return;
   state.channel = supabase
     .channel('asks-feed')
@@ -262,6 +295,13 @@ async function startFeed() {
           toast(`${a.helper_name || 'A kaki'} is on the way.`);
       }
       if (state.view === 'feed') render();
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, (payload) => {
+      const p = payload.new;
+      if (!p?.id) return;
+      const before = JSON.stringify(state.intents.get(p.id) || []);
+      state.intents.set(p.id, p.looking_for || []);
+      if (state.view === 'feed' && before !== JSON.stringify(p.looking_for || [])) render();
     })
     .subscribe();
   setInterval(() => state.view === 'feed' && render(), 60000);
@@ -293,6 +333,8 @@ function render() {
   if (state.user) {
     const { data: p } = await supabase.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
     state.profile = p;
+    const { data: c } = await supabase.from('profile_contacts').select('*').eq('user_id', state.user.id).maybeSingle();
+    state.contacts = c;
   }
   if (state.profile) {
     await startFeed();
