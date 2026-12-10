@@ -23,21 +23,37 @@
       </header>
       <main class="grid">
         <div class="left">
-        <section class="panel asks">
-          <h2>LIVE ASKS</h2>
-          <ul id="asks"></ul>
-          <p class="empty" id="asks-empty">No asks yet. Stuck? Scan the code and ask.</p>
-        </section>
-        <section class="panel mashups">
-          <div class="mash-main">
-            <h2>MASHUPS</h2>
-            <div id="mashup"><p class="mash-empty">Meet your project twin. Scan their QR. Get a startup.</p></div>
+          <div class="left-top">
+            <section class="panel asks">
+              <h2>LIVE ASKS</h2>
+              <ul id="asks"></ul>
+              <p class="empty" id="asks-empty">No asks yet. Stuck? Scan the code and ask.</p>
+            </section>
+            <section class="panel constellation">
+              <div class="const-head">
+                <h2>ROOM CONSTELLATION</h2>
+                <div class="const-legend" aria-hidden="true">
+                  <span class="leg met">+1</span>
+                  <span class="leg twin">twin +3</span>
+                  <span class="leg opp">opp +5</span>
+                </div>
+              </div>
+              <div class="const-wrap">
+                <svg id="constellation" viewBox="0 0 500 365" role="img" aria-label="Room constellation of builders and handshakes"></svg>
+                <p class="empty" id="constellation-empty">Builders will appear here as they join.</p>
+              </div>
+            </section>
           </div>
-          <div class="mash-side">
-            <h2>MOST CONNECTED</h2>
-            <ol id="connected"></ol>
-          </div>
-        </section>
+          <section class="panel mashups">
+            <div class="mash-main">
+              <h2>MASHUPS</h2>
+              <div id="mashup"><p class="mash-empty">Meet your project twin. Scan their QR. Get a startup.</p></div>
+            </div>
+            <div class="mash-side">
+              <h2>MOST CONNECTED</h2>
+              <ol id="connected"></ol>
+            </div>
+          </section>
         </div>
         <aside class="side">
           <section class="panel leaders">
