@@ -22,6 +22,11 @@ const ago = (t) => {
 };
 const mySkills = () => state.profile?.skills || [];
 const matches = (a) => (a.tags || []).some((t) => mySkills().includes(t));
+const generalOnly = (a) => (a.tags || []).length === 1 && a.tags[0] === 'General';
+
+// Remember what each card looked like last render, so new cards slide in and status changes flash.
+const seen = new Map();
+let seenReady = false;
 
 let toastTimer;
 function toast(msg) {
@@ -82,7 +87,15 @@ function renderJoin() {
         building: app.querySelector('#building').value.trim(),
         skills: [...picked],
       };
-      const { data, error } = await supabase.from('profiles').upsert(profile).select().single();
+      let { data, error } = await supabase.from('profiles').upsert(profile).select().single();
+      if (error?.code === '23503') {
+        // Stored session points at an auth user that no longer exists: start fresh.
+        await supabase.auth.signOut();
+        const fresh = await supabase.auth.signInAnonymously();
+        if (fresh.error) throw fresh.error;
+        state.user = fresh.data.user;
+        ({ data, error } = await supabase.from('profiles').upsert({ ...profile, id: state.user.id }).select().single());
+      }
       if (error) throw error;
       state.profile = data;
       await startFeed();
@@ -110,7 +123,9 @@ function askCard(a) {
     actions = `<button class="btn act" data-act="solve" data-id="${a.id}">Solved, owe a kopi</button>
       <button class="btn act ghost" data-act="reopen" data-id="${a.id}">Nobody came, reopen</button>`;
   if (mine && a.status === 'open') actions = `<div class="hint">Waiting for a kaki...</div>`;
-  return `<div class="card ${mine ? 'mine' : ''} ${a.status}">
+  const was = seen.get(a.id);
+  const anim = !seenReady ? '' : was === undefined ? 'enter' : was !== a.status ? 'flash' : '';
+  return `<div class="card ${mine ? 'mine' : ''} ${a.status} ${anim}">
     <div class="meta"><span>Table ${esc(a.table_no)} · ${esc(mine ? 'You' : a.author_name)} · ${ago(a.created_at)}</span>${status}</div>
     <div class="ask-text">${esc(a.text)}</div>
     <div class="tags">${tags}</div>
@@ -122,7 +137,7 @@ function renderFeed() {
   const solved = state.asks.filter((a) => a.status === 'solved').length;
   const list =
     state.tab === 'for-you'
-      ? state.asks.filter((a) => a.author === state.user.id || (a.status !== 'solved' && matches(a)))
+      ? state.asks.filter((a) => a.author === state.user.id || (a.status !== 'solved' && (matches(a) || generalOnly(a))))
       : state.asks;
   app.innerHTML = `
     <div class="top">
@@ -135,13 +150,16 @@ function renderFeed() {
       <button role="tab" data-tab="all" class="${state.tab === 'all' ? 'on' : ''}">All asks (${state.asks.length})</button>
       <button role="tab" data-tab="twins" class="${state.tab === 'twins' ? 'on' : ''}">Twins</button>
     </div>
-    <div id="list">${list.length ? list.map(askCard).join('') : `<div class="empty">${state.tab === 'for-you' ? 'Nothing matching your skills yet.<br/>Check All asks.' : 'No asks yet. Everyone is flying.'}</div>`}</div>
+    <div id="list">${list.length ? list.map(askCard).join('') : `<div class="empty"><div class="empty-icon">${state.tab === 'for-you' ? '☕' : '🚀'}</div><b>${state.tab === 'for-you' ? 'All quiet for your skills' : 'No asks yet'}</b><span>${state.tab === 'for-you' ? 'We will ping you when someone needs you. Peek at All asks meanwhile.' : 'Everyone is flying. Stuck? Tap the button below.'}</span></div>`}</div>
     <button class="fab" id="stuck">I'm stuck</button>`;
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { state.tab = b.dataset.tab; renderFeed(); }));
   app.querySelector('#stuck').addEventListener('click', () => go('post'));
   app.querySelector('#edit').addEventListener('click', () => go('join'));
   app.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act, Number(b.dataset.id), b)));
   mountTwins(app, state, toast);
+  seen.clear();
+  state.asks.forEach((a) => seen.set(a.id, a.status));
+  seenReady = true;
 }
 
 async function act(kind, id, btn) {
@@ -191,8 +209,10 @@ function renderPost() {
     e.preventDefault();
     const btn = app.querySelector('#postBtn');
     btn.disabled = true;
+    btn.textContent = 'Tagging…';
     const t = text.value.trim();
     const tags = await tagAsk(t);
+    btn.textContent = 'Posting…';
     const { data, error } = await supabase
       .from('asks')
       .insert({ author: state.user.id, author_name: state.profile.name, table_no: app.querySelector('#table').value.trim(), text: t, tags })
@@ -201,6 +221,7 @@ function renderPost() {
     if (error) {
       app.querySelector('#err').textContent = error.message;
       btn.disabled = false;
+      btn.textContent = 'Get a kaki';
       return;
     }
     upsertAsk(data);
@@ -257,6 +278,14 @@ function render() {
 (async () => {
   const { data } = await supabase.auth.getSession();
   state.user = data.session?.user || null;
+  if (state.user) {
+    // Drop a stored session whose auth user was deleted server-side.
+    const { error } = await supabase.auth.getUser();
+    if (error) {
+      await supabase.auth.signOut().catch(() => {});
+      state.user = null;
+    }
+  }
   if (state.user) {
     const { data: p } = await supabase.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
     state.profile = p;
