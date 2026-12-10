@@ -1,6 +1,7 @@
 import './style.css';
 import { supabase } from './supabase.js';
 import { tagAsk, tagAskSync, SKILLS } from './tags.js';
+import { mountTwins } from './twins.js';
 
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
@@ -132,6 +133,7 @@ function renderFeed() {
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="for-you" class="${state.tab === 'for-you' ? 'on' : ''}">For you</button>
       <button role="tab" data-tab="all" class="${state.tab === 'all' ? 'on' : ''}">All asks (${state.asks.length})</button>
+      <button role="tab" data-tab="twins" class="${state.tab === 'twins' ? 'on' : ''}">Twins</button>
     </div>
     <div id="list">${list.length ? list.map(askCard).join('') : `<div class="empty">${state.tab === 'for-you' ? 'Nothing matching your skills yet.<br/>Check All asks.' : 'No asks yet. Everyone is flying.'}</div>`}</div>
     <button class="fab" id="stuck">I'm stuck</button>`;
@@ -139,6 +141,7 @@ function renderFeed() {
   app.querySelector('#stuck').addEventListener('click', () => go('post'));
   app.querySelector('#edit').addEventListener('click', () => go('join'));
   app.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act, Number(b.dataset.id), b)));
+  mountTwins(app, state, toast);
 }
 
 async function act(kind, id, btn) {
