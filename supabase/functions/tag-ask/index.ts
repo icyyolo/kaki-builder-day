@@ -40,7 +40,8 @@ Deno.serve(async (req) => {
     const data = await res.json()
     const parsed = JSON.parse(data.choices[0].message.content)
     const tags = [...new Set((parsed.tags || []).filter((t: string) => TAGS.includes(t)))].slice(0, 3) as string[]
-    return reply(tags.length ? tags : ['General'])
+    const specific = tags.filter((t) => t !== "General")
+    return reply(specific.length ? specific : ["General"])
   } catch {
     return reply(['General'])
   }

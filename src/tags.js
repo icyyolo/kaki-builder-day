@@ -17,11 +17,11 @@ export function tagAskSync(text) {
   return tags.length ? tags : ['General'];
 }
 
-// AI tags from the tag-ask Edge Function; keyword rules on error or after 2.5 s.
+// AI tags from the tag-ask Edge Function; keyword rules on error or after 5 s.
 export async function tagAsk(text) {
   try {
     const call = supabase.functions.invoke('tag-ask', { body: { text } });
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500));
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000));
     const { data, error } = await Promise.race([call, timeout]);
     if (error || !data?.tags?.length) throw error || new Error('no tags');
     return data.tags;
