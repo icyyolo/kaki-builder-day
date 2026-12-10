@@ -201,3 +201,7 @@ label.toggle input { width: 20px; min-height: 20px; height: 20px; margin: 0; acc
 .keep-row input { flex: 1; min-height: 46px; }
 .keep-row .btn { width: auto; margin: 0; padding: 0 var(--s4); min-height: 46px; }
 #copyAll { margin: 0 0 var(--s4); }
+.top-actions { min-width: 0; }
+.top-actions .back { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.top-actions .back.pill { max-width: none; }
+a.back { display: inline-flex; align-items: center; text-decoration: none; }
